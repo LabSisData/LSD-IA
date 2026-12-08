@@ -77,3 +77,17 @@ Para voltar ao modo manual: systemctl --user disable --now lsdia-ponte.service e
 Para disponibilizar as métricas, atualize/reinicie a ponte no Ubuntu conforme o modo de operação escolhido na etapa 1. O comando de diagnóstico exige o clone atualizado também no servidor. Não publica endpoints externos e não exige alteração do LSD-SITE. A coleta contínua ou painel administrativo ainda não foi implementada.
 
 Pendências desta etapa: validar em produção o túnel, o diagnóstico e o comportamento sob carga; criar séries temporais e alertas, métricas do relay e do portal, verificar cancelamento real e definir limites de latência. As desconexões só são contabilizadas quando detectadas pela ponte, não constituindo garantia de cancelamento do Ollama. As demais pendências de RAG, interface, ferramentas e agentes permanecem.
+
+## Etapa 3 — Experiência de conversação
+
+Implementação no [LSD-SITE, commit 50654ee](https://github.com/LabSisData/LSD-SITE/commit/50654ee2a52c9c58c27c788565f87b3509f1590b), branch main.
+
+- Formatação local de respostas concluídas e restauradas: títulos, negrito, itálico, listas, código inline e blocos de código com cópia.
+- Cópia de resposta integral e reutilização de perguntas no compositor, com proteção de rascunho.
+- Estilos para desktop, balão público e temas existentes; streaming e respostas interrompidas permanecem texto literal.
+- Sem HTML executável, links ou imagens interpretados a partir da resposta do modelo. As fontes institucionais já validadas continuam independentes.
+- Testes Node para texto hostil, cópia, formatação e preservação do histórico. Sem mudança de API, banco, modelo ou dependências.
+
+Reutilizar uma pergunta cria apenas um rascunho; ao enviá-lo, uma nova mensagem é criada. Edição de mensagens históricas e regeneração substitutiva ainda precisam de suporte transacional e testes de autorização. Também faltam anexos, RAG e renderização Markdown mais completa (tabelas, listas aninhadas e links validados, se necessários).
+
+Documentação específica: [LSD-SITE/docs/ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md). A validação deve incluir o workflow do LSD-SITE e testes reais de navegador após atualização autorizada do portal. Nenhum deploy foi executado nesta etapa.
