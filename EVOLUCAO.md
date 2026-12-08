@@ -131,3 +131,15 @@ Correção de regressão: [commit 45a9e5c](https://github.com/LabSisData/LSD-SIT
 - Testes capturam o payload enviado ao Ollama, com resposta simulada, verificando escopo, papéis, isolamento do contexto, preservação da pergunta e configurações existentes.
 
 A ponte de produção é a do LSD-IA; o prompt também será mantido na ponte legada do LSD-SITE. Limites de saída e contexto (256 e 4096 tokens por padrão), modelo instalado, concorrência, HTTP e histórico permanecem inalterados nesta revisão. A alteração de prompt não garante obediência, precisão ou desempenho do modelo real. Validação com inferência local e revisão de memória/tokens continuam pendentes. Não houve deploy.
+
+## Revisão visual — interface LSD-IA v6
+
+Alterações na main do [LSD-SITE, commit 12bb8be](https://github.com/LabSisData/LSD-SITE/commit/12bb8be7cc35d13fb3d23f191d848c5f89ae5c69).
+
+- Cabeçalho LSD-IA, ícone local e identidade azul-marinho/amarelo, respostas abertas, perguntas em balões, fontes e ações mais discretas.
+- Diálogo autenticado maior, balão público ampliado e ancorado no mascote, adaptação móvel e temas claro/escuro.
+- Compositor integrado com botão de envio, contador de 1.000 caracteres e ação de parar a geração; sugestões no perfil.
+- Cache CSS/JS v6, sem bibliotecas externas; preservados streaming, histórico, permissões, Markdown seguro e contrato HTTP.
+- Testes de contador e verificações de navegador acrescentados. Deploy e conferência visual em produção pendentes.
+
+Documentação de interface: [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
