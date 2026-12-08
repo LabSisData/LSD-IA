@@ -121,3 +121,13 @@ Limitações: a qualidade das respostas depende do modelo instalado; ainda não 
 Próximas revisões: prompt de propósito geral, histórico contextual, orçamento de tokens, recuperação institucional por relevância e avaliação do modelo real. Consulte [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
 
 Correção de regressão: [commit 45a9e5c](https://github.com/LabSisData/LSD-SITE/commit/45a9e5c286baac547c2f00d078b3e75133bbb658) distingue referências genéricas a usuários de software de cadastros institucionais; a primeira execução da CI focada detectou esse falso positivo.
+
+## Revisão de conversação geral — etapa 2: prompt de propósito geral
+
+- Prompt versionado `geral-v2` em `assistente/ponte.py`, com instruções de resposta para conhecimentos gerais, estudos, matemática, ciências, escrita, idiomas e programação.
+- Prioriza resposta direta, explicação proporcional, exemplos, idioma solicitado, continuidade do assunto e reconhecimento de incertezas.
+- Distingue conhecimento geral de fatos institucionais: afirmações específicas do LSD exigem evidência pública da requisição. Mantém proteção de registros, credenciais e contatos; perguntas conceituais sobre segurança continuam legítimas.
+- Explicita ausência de navegação, ferramentas e execução de comandos. Histórico e contexto continuam dados sem autoridade de sistema.
+- Testes capturam o payload enviado ao Ollama, com resposta simulada, verificando escopo, papéis, isolamento do contexto, preservação da pergunta e configurações existentes.
+
+A ponte de produção é a do LSD-IA; o prompt também será mantido na ponte legada do LSD-SITE. Limites de saída e contexto (256 e 4096 tokens por padrão), modelo instalado, concorrência, HTTP e histórico permanecem inalterados nesta revisão. A alteração de prompt não garante obediência, precisão ou desempenho do modelo real. Validação com inferência local e revisão de memória/tokens continuam pendentes. Não houve deploy.

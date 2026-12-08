@@ -46,10 +46,12 @@ Esta etapa consulta cadastros e metadados do portal, não o conteúdo dos anexos
 
 ## Código e operação
 
-No LSD-SITE, consulte `docs/ASSISTENTE-LSD.md` e `docs/INFRA-ASSISTENTE.md` para os contratos HTTP, armazenamento do histórico, exemplos opcionais de Docker/proxy e validação. `assistente/ponte.py` e `tools/assistente_lsd_bridge.py` do portal devem permanecer equivalentes. O Ollama escuta apenas em loopback, e seu token nunca vai ao navegador. O fluxo privado continua usando SSH e a allowlist do contêiner do portal.
+No LSD-SITE, consulte `docs/ASSISTENTE-LSD.md` e `docs/INFRA-ASSISTENTE.md` para os contratos HTTP, armazenamento do histórico, exemplos opcionais de Docker/proxy e validação. A ponte operacional canônica é `assistente/ponte.py` do LSD-IA; `tools/assistente_lsd_bridge.py` do portal é uma cópia legada para desenvolvimento e testes, com o mesmo prompt, mas sem todas as melhorias operacionais. Não substitua a ponte canônica pela cópia legada. O Ollama escuta apenas em loopback, e seu token nunca vai ao navegador. O fluxo privado continua usando SSH e a allowlist do contêiner do portal.
 
 ## Evolução e operação opcional
 
 Consulte [EVOLUCAO.md](EVOLUCAO.md) para limites configuráveis, fila, testes, serviço de reconexão opcional no Ubuntu e pendências. O modo manual continua disponível.
 
 Para diagnóstico operacional somente leitura no servidor, execute `bash scripts/atualizar.sh diagnostico` após atualizar o clone. A ponte atualizada oferece métricas privadas agregadas; consulte a etapa 2 em [EVOLUCAO.md](EVOLUCAO.md).
+
+O prompt `geral-v2` orienta respostas de propósito geral e separa conhecimento geral de fatos específicos do laboratório. Consulte a revisão de conversação geral em [EVOLUCAO.md](EVOLUCAO.md).
