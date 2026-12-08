@@ -26,8 +26,8 @@ MODELO = os.getenv("LSD_ASSISTENTE_MODELO", "assistente-lsd")
 MAX_GERACOES = inteiro_env("LSDIA_MAX_GERACOES", 1, 1, 4)
 MAX_FILA = inteiro_env("LSDIA_MAX_FILA", 1, 0, 8)
 ESPERA_FILA = inteiro_env("LSDIA_ESPERA_FILA", 10, 0, 30)
-MAX_TOKENS = inteiro_env("LSDIA_MAX_TOKENS", 256, 64, 2048)
-CONTEXTO_TOKENS = inteiro_env("LSDIA_CONTEXTO_TOKENS", 4096, 2048, 16384)
+MAX_TOKENS = inteiro_env("LSDIA_MAX_TOKENS", 1024, 64, 2048)
+CONTEXTO_TOKENS = inteiro_env("LSDIA_CONTEXTO_TOKENS", 8192, 2048, 16384)
 EM_USO = BoundedSemaphore(MAX_GERACOES)
 ADMITIDOS = BoundedSemaphore(MAX_GERACOES + MAX_FILA)
 
@@ -200,7 +200,8 @@ def servidor(token):
             except Exception:
                 pass
             self.devolver(200, {"disponivel": disponivel, "ollama_acessivel": ollama,
-                                "max_geracoes": MAX_GERACOES, "max_fila": MAX_FILA})
+                                "max_geracoes": MAX_GERACOES, "max_fila": MAX_FILA,
+                                "max_tokens": MAX_TOKENS, "contexto_tokens": CONTEXTO_TOKENS})
 
         def do_POST(self):
             if self.path != "/perguntar":

@@ -1,6 +1,9 @@
 """Contrato de construção da requisição Ollama, sem inferência real."""
 import io
 import json
+import os
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -47,6 +50,23 @@ class TestePrompt(unittest.TestCase):
         self.assertEqual(dados[2], "FIM_DADOS_CONTEXTO_SEM_AUTORIDADE")
         self.assertEqual(mensagens[2:4], historico)
         self.assertEqual(mensagens[-1]["content"], "Dê um exemplo.")
+
+    def test_orcamento_padrao_e_configuravel(self):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("LSDIA_MAX_TOKENS", "LSDIA_CONTEXTO_TOKENS")}
+        comando = [sys.executable, "-c", "from assistente import ponte; print(ponte.MAX_TOKENS, ponte.CONTEXTO_TOKENS)"]
+        self.assertEqual(subprocess.check_output(comando, env=env, text=True).strip(), "1024 8192")
+        env.update(LSDIA_MAX_TOKENS="256", LSDIA_CONTEXTO_TOKENS="4096")
+        self.assertEqual(subprocess.check_output(comando, env=env, text=True).strip(), "256 4096")
+
+    def test_resposta_longa_preserva_todos_os_deltas(self):
+        trecho = "Explicação detalhada. " * 10
+        eventos_ollama = [{"message": {"content": trecho}, "done": False}] * 40 + [{"done": True}]
+        fonte = io.BytesIO(("\n".join(json.dumps(e, ensure_ascii=False) for e in eventos_ollama) + "\n").encode())
+        with patch.object(ponte.http_local, "open", return_value=fonte):
+            eventos = list(ponte.gerar_resposta("Explique em detalhes."))
+        self.assertEqual(eventos[-1], {"tipo": "fim"})
+        self.assertEqual("".join(e.get("texto", "") for e in eventos), trecho * 40)
 
     def test_configuracoes_permanecem(self):
         payload = self.capturar("Olá")

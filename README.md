@@ -55,3 +55,5 @@ Consulte [EVOLUCAO.md](EVOLUCAO.md) para limites configuráveis, fila, testes, s
 Para diagnóstico operacional somente leitura no servidor, execute `bash scripts/atualizar.sh diagnostico` após atualizar o clone. A ponte atualizada oferece métricas privadas agregadas; consulte a etapa 2 em [EVOLUCAO.md](EVOLUCAO.md).
 
 O prompt `geral-v2` orienta respostas de propósito geral e separa conhecimento geral de fatos específicos do laboratório. Consulte a revisão de conversação geral em [EVOLUCAO.md](EVOLUCAO.md).
+
+Respostas completas: os padrões de geração são `LSDIA_MAX_TOKENS=1024` e `LSDIA_CONTEXTO_TOKENS=8192`. Podem ser reduzidos no ambiente do Ubuntu conforme a capacidade do hardware. O diagnóstico privado informa os valores efetivos; consulte [EVOLUCAO.md](EVOLUCAO.md).

@@ -17,8 +17,8 @@
 | LSDIA_MAX_GERACOES | 1 | 1–4 |
 | LSDIA_MAX_FILA | 1 | 0–8 |
 | LSDIA_ESPERA_FILA | 10 segundos | 0–30 |
-| LSDIA_MAX_TOKENS | 256 | 64–2048 |
-| LSDIA_CONTEXTO_TOKENS | 4096 | 2048–16384 |
+| LSDIA_MAX_TOKENS | 1024 (desde a revisão de respostas completas) | 64–2048 |
+| LSDIA_CONTEXTO_TOKENS | 8192 (desde a revisão de respostas completas) | 2048–16384 |
 
 A fila é local à ponte; o LSD-SITE mantém seus próprios limites e o relay mantém seu limite de conexões. A espera da fila consome parte do timeout total percebido pelo portal. Aumentar concorrência ou contexto pode elevar muito o uso de RAM/VRAM; teste primeiro com uma geração. O modo verificar existente não comprova geração, cancelamento nem a capacidade real.
 
@@ -143,3 +143,15 @@ Alterações na main do [LSD-SITE, commit 12bb8be](https://github.com/LabSisData
 - Testes de contador e verificações de navegador acrescentados. Deploy e conferência visual em produção pendentes.
 
 Documentação de interface: [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
+
+## Revisão de conversação geral — respostas mais completas
+
+A ponte canônica passa a solicitar ao Ollama até 1.024 tokens de saída (antes 256) e janela de contexto de 8.192 tokens (antes 4.096). Os parâmetros permanecem configuráveis por `LSDIA_MAX_TOKENS` (64–2048) e `LSDIA_CONTEXTO_TOKENS` (2048–16384).
+
+O diagnóstico privado informa `max_tokens` e `contexto_tokens`. Testes verificam padrões, configuração alternativa, streaming de respostas longas e leitura dos limites no diagnóstico.
+
+O limite de 16.000 caracteres de resposta, 1.000 caracteres de pergunta, histórico de até 12 mensagens/4.000 caracteres, contexto público de 4.000 caracteres, concorrência, timeout de leitura de 180 s e prazo total da ponte de 220 s continuam inalterados. Uma janela maior não significa, por si só, mais memória de conversa ou saída sempre completa.
+
+Em Ubuntu com túnel manual, após encerrar a execução antiga e atualizar o clone, execute `bash scripts/atualizar.sh ubuntu`. Para reduzir consumo em caso de lentidão ou falta de memória, use `LSDIA_MAX_TOKENS=512 LSDIA_CONTEXTO_TOKENS=4096 bash scripts/atualizar.sh ubuntu`; para serviço automático, ajuste os parâmetros no EnvironmentFile existente e reinicie a unidade. Valores efetivos podem ser conferidos com o diagnóstico no servidor após atualizar o clone LSD-IA.
+
+Sem alteração de modelo, deploy ou medição real de RAM/VRAM, latência e qualidade nesta entrega. Aumentar contexto e saída pode elevar a latência e o consumo; avaliar no hardware.

@@ -30,7 +30,9 @@ def diagnosticar(token, opener):
                  "modelo_disponivel": status.get("disponivel") is True,
                  "ollama_acessivel": status.get("ollama_acessivel"),
                  "max_geracoes": status.get("max_geracoes"),
-                 "max_fila": status.get("max_fila")}
+                 "max_fila": status.get("max_fila"),
+                 "max_tokens": status.get("max_tokens") if type(status.get("max_tokens")) is int else None,
+                 "contexto_tokens": status.get("contexto_tokens") if type(status.get("contexto_tokens")) is int else None}
     try:
         dados = consultar(token, "/metricas", opener)
         chaves = ("validas", "invalidas", "aguardando", "ativas", "recusadas_fila",
