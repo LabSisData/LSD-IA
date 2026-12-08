@@ -51,3 +51,5 @@ No LSD-SITE, consulte `docs/ASSISTENTE-LSD.md` e `docs/INFRA-ASSISTENTE.md` para
 ## Evolução e operação opcional
 
 Consulte [EVOLUCAO.md](EVOLUCAO.md) para limites configuráveis, fila, testes, serviço de reconexão opcional no Ubuntu e pendências. O modo manual continua disponível.
+
+Para diagnóstico operacional somente leitura no servidor, execute `bash scripts/atualizar.sh diagnostico` após atualizar o clone. A ponte atualizada oferece métricas privadas agregadas; consulte a etapa 2 em [EVOLUCAO.md](EVOLUCAO.md).

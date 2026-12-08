@@ -6,7 +6,7 @@ import os
 import secrets
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 from urllib.request import Request, ProxyHandler, HTTPRedirectHandler, build_opener
 
 LOG = logging.getLogger("lsdia.ponte")
@@ -30,6 +30,32 @@ MAX_TOKENS = inteiro_env("LSDIA_MAX_TOKENS", 256, 64, 2048)
 CONTEXTO_TOKENS = inteiro_env("LSDIA_CONTEXTO_TOKENS", 4096, 2048, 16384)
 EM_USO = BoundedSemaphore(MAX_GERACOES)
 ADMITIDOS = BoundedSemaphore(MAX_GERACOES + MAX_FILA)
+
+
+class Metricas:
+    """Contadores agregados, voláteis e sem conteúdo de conversas."""
+
+    def __init__(self):
+        self.trava = Lock()
+        self.inicio = time.monotonic()
+        self.dados = dict(validas=0, invalidas=0, aguardando=0, ativas=0,
+                          recusadas_fila=0, recusadas_timeout=0, concluidas=0,
+                          falhas=0, desconexoes=0, duracao_total_ms=0,
+                          espera_total_ms=0, iniciadas=0)
+
+    def alterar(self, **deltas):
+        with self.trava:
+            for chave, delta in deltas.items():
+                self.dados[chave] += delta
+
+    def snapshot(self):
+        with self.trava:
+            dados = dict(self.dados)
+        finalizadas = dados["concluidas"] + dados["falhas"] + dados["desconexoes"]
+        dados["duracao_media_ms"] = round(dados["duracao_total_ms"] / finalizadas, 1) if finalizadas else None
+        dados["espera_media_ms"] = round(dados["espera_total_ms"] / dados["iniciadas"], 1) if dados["iniciadas"] else None
+        dados["uptime_s"] = int(time.monotonic() - self.inicio)
+        return dados
 
 
 class SemRedirecionamento(HTTPRedirectHandler):
@@ -110,6 +136,8 @@ def responder_pergunta(pergunta):
 
 
 def servidor(token):
+    metricas = Metricas()
+
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             self.request.settimeout(8)
@@ -128,26 +156,35 @@ def servidor(token):
             try:
                 self.wfile.write(corpo)
             except OSError:
-                pass
+                return False
+            return True
 
         def do_GET(self):
-            if self.path != "/status":
+            if self.path not in ("/status", "/metricas"):
                 return self.devolver(404, {"erro": "Rota inexistente"})
             if not secrets.compare_digest(
                 self.headers.get("Authorization", "").encode(),
                 ("Bearer " + token).encode(),
             ):
                 return self.devolver(401, {"erro": "Acesso negado"})
+            if self.path == "/metricas":
+                return self.devolver(200, metricas.snapshot())
+            ollama = False
+            disponivel = False
             try:
                 with http_local.open(
                     "http://127.0.0.1:11434/api/tags", timeout=3
                 ) as fonte:
                     modelos = json.loads(fonte.read(262144)).get("models", [])
+                if not isinstance(modelos, list):
+                    raise ValueError("Lista de modelos inválida")
                 esperado = MODELO if ":" in MODELO else MODELO + ":latest"
                 disponivel = any(m.get("name") in (MODELO, esperado) for m in modelos)
+                ollama = True
             except Exception:
-                disponivel = False
-            self.devolver(200, {"disponivel": disponivel, "max_geracoes": MAX_GERACOES, "max_fila": MAX_FILA})
+                pass
+            self.devolver(200, {"disponivel": disponivel, "ollama_acessivel": ollama,
+                                "max_geracoes": MAX_GERACOES, "max_fila": MAX_FILA})
 
         def do_POST(self):
             if self.path != "/perguntar":
@@ -183,20 +220,29 @@ def servidor(token):
                 if sum(len(m["content"]) for m in h) > 4000:
                     raise ValueError()
             except (OSError, ValueError, AttributeError):
+                metricas.alterar(invalidas=1)
                 return self.devolver(400, {"erro": "Pergunta inválida"})
+            metricas.alterar(validas=1)
             if not ADMITIDOS.acquire(False):
+                metricas.alterar(recusadas_fila=1)
                 LOG.info("requisicao recusada motivo=fila_cheia")
                 return self.devolver(429, {"erro": "Assistente ocupado"})
             inicio = time.monotonic()
+            metricas.alterar(aguardando=1)
             try:
                 vaga = EM_USO.acquire(timeout=ESPERA_FILA)
             except BaseException:
+                metricas.alterar(aguardando=-1)
                 ADMITIDOS.release()
                 raise
             if not vaga:
+                metricas.alterar(aguardando=-1, recusadas_timeout=1)
                 ADMITIDOS.release()
                 LOG.info("requisicao recusada motivo=espera_fila")
                 return self.devolver(429, {"erro": "Assistente ocupado"})
+            inicio_geracao = time.monotonic()
+            metricas.alterar(aguardando=-1, ativas=1, iniciadas=1,
+                             espera_total_ms=int((inicio_geracao - inicio) * 1000))
             iniciou = False
             resultado = "ok"
             try:
@@ -221,7 +267,8 @@ def servidor(token):
                         if h or contexto
                         else responder_pergunta(p.strip())
                     )
-                    self.devolver(200, {"resposta": resposta})
+                    if not self.devolver(200, {"resposta": resposta}):
+                        resultado = "cliente_desconectado"
             except (BrokenPipeError, ConnectionResetError):
                 resultado = "cliente_desconectado"
             except Exception:
@@ -245,6 +292,10 @@ def servidor(token):
                 else:
                     self.devolver(502, {"erro": "Assistente indisponível"})
             finally:
+                campo = {"ok": "concluidas", "falha": "falhas",
+                         "cliente_desconectado": "desconexoes"}[resultado]
+                metricas.alterar(ativas=-1, **{campo: 1},
+                                 duracao_total_ms=int((time.monotonic() - inicio_geracao) * 1000))
                 EM_USO.release()
                 ADMITIDOS.release()
                 LOG.info("geracao resultado=%s duracao_ms=%d", resultado,

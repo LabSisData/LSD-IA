@@ -4,9 +4,9 @@ umask 077
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 STATE="$HOME/.config/assistente-lsd"
 papel="${1:-}"
-case "$papel" in ubuntu|servidor|verificar) ;; *) echo "Uso: bash scripts/atualizar.sh {ubuntu|servidor|verificar}"; exit 2 ;; esac
+case "$papel" in ubuntu|servidor|verificar|diagnostico) ;; *) echo "Uso: bash scripts/atualizar.sh {ubuntu|servidor|verificar|diagnostico}"; exit 2 ;; esac
 
-if [[ "$papel" != verificar && "${LSDIA_JA_ATUALIZOU:-0}" != 1 && -e "$ROOT/.git" ]]; then
+if [[ "$papel" != verificar && "$papel" != diagnostico && "${LSDIA_JA_ATUALIZOU:-0}" != 1 && -e "$ROOT/.git" ]]; then
   git -C "$ROOT" pull --ff-only
   LSDIA_JA_ATUALIZOU=1 exec bash "$ROOT/scripts/atualizar.sh" "$papel"
 fi
@@ -75,6 +75,15 @@ if [[ "$papel" == ubuntu ]]; then
   else
     abrir_tunel
   fi
+  exit
+fi
+
+if [[ "$papel" == diagnostico ]]; then
+  test -s "$STATE/portal.env" || { echo 'Configuração privada da ponte não encontrada.'; exit 1; }
+  sudo -v
+  sudo systemctl is-active --quiet lsdia-relay.service || { echo 'Relay inativo.'; exit 1; }
+  awk -F= '$1=="LSD_ASSISTENTE_TOKEN" { print $2 }' "$STATE/portal.env" |
+    sudo docker exec -i lsd-site python -c "$(cat "$ROOT/servidor/diagnostico.py")"
   exit
 fi
 

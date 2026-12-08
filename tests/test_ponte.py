@@ -38,8 +38,56 @@ class TestePonte(unittest.TestCase):
             self.assertEqual(resposta.code, codigo)
             return json.load(resposta)
 
+    def get(self, rota, autenticar=True):
+        headers = {"Authorization": "Bearer " + self.token} if autenticar else {}
+        return urlopen(Request(self.url + rota, headers=headers), timeout=4)
+
+    def metricas(self):
+        with self.get("/metricas") as resposta:
+            return json.load(resposta)
+
     def test_autenticacao(self):
         self.erro(401, {"pergunta": "Oi"}, False)
+        for rota in ("/status", "/metricas"):
+            with self.assertRaises(HTTPError) as cm:
+                self.get(rota, False)
+            with cm.exception as resposta:
+                self.assertEqual(resposta.code, 401)
+
+    def test_status_modelo_ausente(self):
+        from io import BytesIO
+        with patch.object(ponte.http_local, "open", return_value=BytesIO(b'{"models": []}')):
+            with self.get("/status") as resposta:
+                dados = json.load(resposta)
+                self.assertTrue(dados["ollama_acessivel"])
+                self.assertFalse(dados["disponivel"])
+
+    def test_status_ollama_indisponivel(self):
+        with patch.object(ponte.http_local, "open", side_effect=OSError):
+            with self.get("/status") as resposta:
+                dados = json.load(resposta)
+                self.assertFalse(dados["ollama_acessivel"])
+                self.assertFalse(dados["disponivel"])
+
+    def test_metricas_agregadas(self):
+        self.assertIsNone(self.metricas()["duracao_media_ms"])
+        self.erro(400, {})
+        with patch.object(ponte, "gerar_resposta", self.gerar):
+            with self.pedir({"pergunta": "conteudo privado"}) as resposta:
+                json.load(resposta)
+        # O corpo HTTP pode chegar antes do finally da thread.
+        import time
+        for _ in range(100):
+            dados = self.metricas()
+            if dados["concluidas"] == 1:
+                break
+            time.sleep(0.01)
+        self.assertEqual(dados["validas"], 1)
+        self.assertEqual(dados["invalidas"], 1)
+        self.assertEqual(dados["concluidas"], 1)
+        self.assertEqual(dados["ativas"], 0)
+        self.assertEqual(dados["aguardando"], 0)
+        self.assertNotIn("conteudo privado", json.dumps(dados))
 
     def test_entrada_invalida(self):
         for dados in ({}, {"pergunta": " "}, {"pergunta": "x" * 1001},

@@ -65,3 +65,15 @@ Para voltar ao modo manual: systemctl --user disable --now lsdia-ponte.service e
 - Implementar RAG com autorização por documento, fontes e política de retenção.
 - Implementar ferramentas com permissões mínimas, confirmação para ações de escrita e auditoria; depois, orquestração multiagentes.
 - Avaliar voz, imagens, desktop e ESP32. Nenhum desses recursos foi implementado nesta etapa.
+
+## Etapa 2 — Observabilidade e diagnóstico
+
+- Endpoint privado GET /metricas autenticado com o mesmo token da ponte; contadores por processo, sem histórico, prompts, respostas ou identificadores de usuários.
+- /status distingue Ollama acessível de modelo cadastrado e disponível para seleção. Não é uma prova de inferência bem-sucedida.
+- Contadores: entradas válidas/inválidas (após autenticação), aguardando/ativas, recusas por fila/timeout, conclusões, falhas, desconexões detectadas, duração e espera médias, uptime. As médias são agregadas, não percentis; os dados reiniciam com o processo.
+- Novo modo somente leitura no servidor: `bash scripts/atualizar.sh diagnostico`. Verifica o relay e consulta a ponte a partir do contêiner autorizado, sem geração, deploy, git pull ou impressão do token. Saída JSON; código 0 indica modelo listado, 1 falha de comunicação/configuração e 2 modelo indisponível. Uma ponte antiga pode retornar metricas: null.
+- Testes adicionados de autenticação, estado do Ollama, métricas sem conteúdo e diagnóstico compatível com versões anteriores.
+
+Para disponibilizar as métricas, atualize/reinicie a ponte no Ubuntu conforme o modo de operação escolhido na etapa 1. O comando de diagnóstico exige o clone atualizado também no servidor. Não publica endpoints externos e não exige alteração do LSD-SITE. A coleta contínua ou painel administrativo ainda não foi implementada.
+
+Pendências desta etapa: validar em produção o túnel, o diagnóstico e o comportamento sob carga; criar séries temporais e alertas, métricas do relay e do portal, verificar cancelamento real e definir limites de latência. As desconexões só são contabilizadas quando detectadas pela ponte, não constituindo garantia de cancelamento do Ollama. As demais pendências de RAG, interface, ferramentas e agentes permanecem.
