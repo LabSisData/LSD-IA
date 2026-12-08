@@ -119,3 +119,5 @@ A etapa de ferramentas/MCP foi adiada para priorizar qualidade de conversação.
 Limitações: a qualidade das respostas depende do modelo instalado; ainda não há navegação web, classificação semântica, alteração de prompt ou de limites de geração. Não foi realizado deploy ou teste com Ollama real. A CI geral do portal possui falhas anteriormente registradas, independentes do escopo desta revisão, que continuam pendentes de investigação.
 
 Próximas revisões: prompt de propósito geral, histórico contextual, orçamento de tokens, recuperação institucional por relevância e avaliação do modelo real. Consulte [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
+
+Correção de regressão: [commit 45a9e5c](https://github.com/LabSisData/LSD-SITE/commit/45a9e5c286baac547c2f00d078b3e75133bbb658) distingue referências genéricas a usuários de software de cadastros institucionais; a primeira execução da CI focada detectou esse falso positivo.
