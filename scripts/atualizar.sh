@@ -41,7 +41,7 @@ if [[ "$papel" == ubuntu ]]; then
   sleep 1
   kill -0 "$pid"
   printf '%s\n' "$LSD_ASSISTENTE_TOKEN" |
-    ssh -T -p "${porta:-22}" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
+    ssh -T -p "${porta:-22}" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
       -R 127.0.0.1:18088:127.0.0.1:8089 "${LSDIA_SSH_USUARIO:-suporte}@$host" '
         set -eu
         umask 077
@@ -62,6 +62,9 @@ fi
 
 PORTAL="${LSDIA_PORTAL_DIR:-$HOME/LSD-SITE}"
 test -f "$PORTAL/atualizar-lsd.sh" || { echo "Atualizador do portal não encontrado em: $PORTAL"; exit 1; }
+if [[ "$papel" == servidor ]]; then
+  python3 "$ROOT/servidor/preparar_consultas.py" "$PORTAL"
+fi
 test -s "$STATE/portal.env" || { echo "Rode primeiro o modo ubuntu e mantenha o túnel aberto."; exit 1; }
 sudo -v
 gateway=$(sudo docker inspect -f '{{(index .NetworkSettings.Networks "bridge").Gateway}}' lsd-site)
@@ -70,7 +73,7 @@ http=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 3 --max-time 8 
   -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:18088/perguntar)
 [[ "$http" == 401 ]] || { echo "O túnel não está pronto (HTTP $http)."; exit 1; }
 if [[ "$papel" == verificar ]]; then
-  echo 'Túnel e rede Docker conferidos. Nenhum deploy executado.'
+  echo 'Túnel e rede Docker conferidos; streaming e cancelamento exigem teste integrado. Nenhum deploy executado.'
   exit
 fi
 
@@ -94,7 +97,7 @@ if len(token) != 64: raise SystemExit("Segredo indisponível.")
 dados = json.dumps({"pergunta":"Responda somente: conexão funcionando."}).encode()
 req = urllib.request.Request("http://172.17.0.1:18089/perguntar", data=dados,
                               headers={"Authorization":"Bearer "+token, "Content-Type":"application/json"})
-with urllib.request.urlopen(req,timeout=65) as r:
+with urllib.request.urlopen(req,timeout=180) as r:
     if not json.load(r).get("resposta"): raise SystemExit("Modelo não respondeu.")
     print("Resposta do Ollama recebida pelo Docker.")
 '

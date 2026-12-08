@@ -2,6 +2,8 @@
 Description=LSD IA - ponte privada do container para o tunel SSH
 Requires=docker.service
 After=docker.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -12,6 +14,11 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+TimeoutStopSec=10
+TasksMax=32
+MemoryMax=128M
+LimitNOFILE=128
+RestrictAddressFamilies=AF_UNIX AF_INET
 
 [Install]
 WantedBy=multi-user.target

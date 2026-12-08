@@ -1,6 +1,6 @@
 # LSD IA
 
-Ponte do Ollama no Ubuntu, ligação privada com o servidor e atualização do Assistente no **Perfil do LSD-SITE**. A interface fica no portal existente; não há outro site público nem outro modelo instalado nos PCs.
+Ponte privada do Ollama no Ubuntu para o LSD-SITE. O portal oferece assistência pública na home e consultas autorizadas no Perfil, com respostas incrementais e histórico. Reutiliza o modelo local `assistente-lsd`; não instala outro modelo nos computadores.
 
 ## Instalação e atualização
 
@@ -14,7 +14,7 @@ Clone este repositório nas duas máquinas com acesso autorizado ao GitHub. Exec
 
 Se estiver aberto um túnel antigo que usa as mesmas portas, encerre-o antes de iniciar o modo `ubuntu`. Deixe a janela do modo `ubuntu` aberta. Ela pergunta host e porta SSH; use o mesmo endereço e credencial usados para administrar o servidor. O modo `servidor` exige a autorização habitual para usar Docker e instalar o serviço local. Ele chama o atualizador existente do LSD-SITE **somente depois** de o Ollama responder através do contêiner. O atualizador conserva a rotina de backup e rollback do portal. Não misture comandos entre os dois computadores.
 
-Para atualizar novamente, use o mesmo comando na respectiva máquina. O script tenta um `git pull --ff-only`; não apaga alterações locais. Se o Ubuntu reiniciar ou a conexão SSH cair, rode o modo `ubuntu` novamente. O retransmissor do servidor é o `lsdia-relay` e reinicia com o servidor. A operação não abre portas públicas; o acesso é pelo HTTPS e login do LSD-SITE.
+Antes do modo `servidor`, atualize também o clone do LSD-SITE para a `main` com o assistente integrado. Para atualizar novamente esta ponte, use o mesmo comando na respectiva máquina. O script tenta um `git pull --ff-only`; não apaga alterações locais. Se o Ubuntu reiniciar ou a conexão SSH cair, rode o modo `ubuntu` novamente. O retransmissor do servidor é o `lsdia-relay` e reinicia com o servidor. A operação não abre portas públicas da infraestrutura; visitantes usam exclusivamente a API HTTPS de assistência pública do portal. Consultas internas e histórico persistente exigem login.
 
 ## Configuração
 
@@ -22,4 +22,28 @@ Padrões: usuário SSH `suporte`, clone do portal em `~/LSD-SITE`, Docker `bridg
 
 ## Teste final
 
-Em outro computador, abra o site do LSD, faça login e vá ao Perfil. Peça uma explicação curta para testar o modelo e pergunte pela equipe para testar a consulta pública. Sem conta autorizada, a rota responde com acesso negado. O ESP32 e o cliente de desktop ficam para outra etapa.
+Em outro computador, abra a home e clique em Assistência LSD sem login. Verifique resposta incremental, interrupção e uma segunda pergunta na mesma conversa. Depois faça login, abra o assistente no Perfil e teste `Quantos membros estão cadastrados?`. Confirme que uma conta não acessa o histórico de outra e que o chat público não revela dados de membros. O ESP32 e o cliente de desktop ficam para outra etapa.
+
+## Consultas aos dados do LSD-SITE
+
+O código do chat e das consultas é versionado no próprio LSD-SITE. `servidor/preparar_consultas.py` valida a sintaxe e o registro separado dos contextos público e autenticado, sem sobrescrever o código do portal. A ponte não recebe uma cópia do banco de produção. A preparação do histórico é aditiva e preserva as tabelas existentes.
+
+As consultas usam o usuário autenticado do portal e são respondidas diretamente pelo backend, sem enviar os resultados ao Ollama nem persistir resultados restritos no histórico de conversas gerais. Funcionam mesmo se o modelo estiver indisponível. As respostas informam fonte, escopo e horário. Perguntas gerais usam a ponte privada; o contexto institucional contém apenas campos do catálogo público, sem cadastros pessoais ou documentos.
+
+Primeiras perguntas disponíveis:
+
+- `Quantos membros estão cadastrados?` e `Liste os membros.`
+- `Quantos projetos temos?` e `Liste os projetos em desenvolvimento.`
+- `Quais são meus projetos?` e `Quantos meus projetos em produção?`
+- `Quem participa do projeto NOME?` e `Quantos membros tem o projeto NOME?`
+- `Qual o status do projeto NOME?`
+- `Quais documentos do projeto NOME?` e `Quantos documentos tem o projeto NOME?`
+- `Mostre meu perfil.`
+
+Use o nome completo ou slug do projeto. Projetos próprios incluem participação e liderança, sem duplicação. Listas mostram até 50 registros e avisam quando são parciais; contagens usam todos os registros do escopo. Documentos seguem `Project.to_dict(viewer=usuario)`: somente os documentos públicos ou autorizados para o líder/administrador. A contagem de documentos é sempre a quantidade visível ao usuário, sem revelar quantidades restritas. O perfil consultado é exclusivamente o da sessão; campos de usuário/permissão enviados pelo navegador não são utilizados.
+
+Esta etapa consulta cadastros e metadados do portal, não o conteúdo dos anexos nem bancos de sistemas como o Siena. Membros cadastrados não são sinônimo de alunos ativos. Filtros/perguntas não implementados recebem orientação, sem inventar números ou ignorar filtros. O banco de produção não deve ser copiado para o Ubuntu.
+
+## Código e operação
+
+No LSD-SITE, consulte `docs/ASSISTENTE-LSD.md` e `docs/INFRA-ASSISTENTE.md` para os contratos HTTP, armazenamento do histórico, exemplos opcionais de Docker/proxy e validação. `assistente/ponte.py` e `tools/assistente_lsd_bridge.py` do portal devem permanecer equivalentes. O Ollama escuta apenas em loopback, e seu token nunca vai ao navegador. O fluxo privado continua usando SSH e a allowlist do contêiner do portal.
