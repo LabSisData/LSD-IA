@@ -105,3 +105,17 @@ Implementada no LSD-SITE: [busca documental](https://github.com/LabSisData/LSD-S
 A etapa é recuperação extrativa, ainda não RAG generativo completo. Faltam PDF/OCR, DOCX, embeddings, índice com atualização e revogação, síntese com fontes e validação real de isolamento e carga. Nenhum deploy foi executado. A CI geral anterior do LSD-SITE registrou falhas de autenticação, cache/imagens/scripts da home, layout natalino e Lighthouse (mediana 86, piso 90); não foram corrigidas nesta etapa e precisam de investigação separada. O workflow focado não substitui a CI geral.
 
 Documentação de uso: [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
+
+## Revisão de conversação geral — etapa 1: roteamento de intenção
+
+A etapa de ferramentas/MCP foi adiada para priorizar qualidade de conversação. Implementação em [LSD-SITE, commit e197b89](https://github.com/LabSisData/LSD-SITE/commit/e197b898f02340c3f3c81d873368609f9113d3e3), na main.
+
+- Removido o bloqueio genérico baseado em palavras isoladas (senha, email, documento, permissões etc.) e o fallback que capturava perguntas gerais começando por "quem", "quais" ou "quantos".
+- Novo roteamento heurístico baseado em escopo institucional, objeto, alvo e intenção explícita de acesso a dados protegidos.
+- Consultas públicas conhecidas e consultas locais autorizadas continuam prioritárias. Perguntas gerais são encaminhadas à ponte Ollama. Pedidos restritos e filtros institucionais não suportados continuam com resposta controlada.
+- Nenhuma ampliação de permissões, nenhum dado privado adicional enviado ao modelo. Consultas locais não são persistidas nem encaminhadas à ponte. A classificação é heurística, não uma barreira de segurança.
+- Testes com perguntas de matemática, história, geografia, programação, segurança e documentos, além de regressões HTTP e de privacidade. CI focada ampliada.
+
+Limitações: a qualidade das respostas depende do modelo instalado; ainda não há navegação web, classificação semântica, alteração de prompt ou de limites de geração. Não foi realizado deploy ou teste com Ollama real. A CI geral do portal possui falhas anteriormente registradas, independentes do escopo desta revisão, que continuam pendentes de investigação.
+
+Próximas revisões: prompt de propósito geral, histórico contextual, orçamento de tokens, recuperação institucional por relevância e avaliação do modelo real. Consulte [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
