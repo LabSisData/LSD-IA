@@ -28,7 +28,7 @@ Em outro computador, abra a home e clique em Assistência LSD sem login. Verifiq
 
 O código do chat e das consultas é versionado no próprio LSD-SITE. `servidor/preparar_consultas.py` valida a sintaxe e o registro separado dos contextos público e autenticado, sem sobrescrever o código do portal. A ponte não recebe uma cópia do banco de produção. A preparação do histórico é aditiva e preserva as tabelas existentes.
 
-As consultas usam o usuário autenticado do portal e são respondidas diretamente pelo backend, sem enviar os resultados ao Ollama nem persistir resultados restritos no histórico de conversas gerais. Funcionam mesmo se o modelo estiver indisponível. As respostas informam fonte, escopo e horário. Perguntas gerais usam a ponte privada; o contexto institucional contém apenas campos do catálogo público, sem cadastros pessoais ou documentos.
+As consultas internas usam o usuário autenticado do portal e são respondidas diretamente pelo backend, sem enviar os resultados ao Ollama nem persistir resultados restritos no histórico de conversas gerais. Funcionam mesmo se o modelo estiver indisponível. As respostas informam fonte, escopo e horário. Perguntas públicas sobre liderança, equipe, apresentação e catálogo de projetos também são respondidas pelo portal, com indicação da fonte publicada, sem depender do modelo. Nomes, funções e selos vêm exclusivamente da equipe pública da home; e-mails, contatos, bios e cadastros privados não entram no contexto. Perguntas gerais continuam usando a ponte privada.
 
 Primeiras perguntas disponíveis:
 
