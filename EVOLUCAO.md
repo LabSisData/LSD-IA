@@ -91,3 +91,17 @@ Implementação no [LSD-SITE, commit 50654ee](https://github.com/LabSisData/LSD-
 Reutilizar uma pergunta cria apenas um rascunho; ao enviá-lo, uma nova mensagem é criada. Edição de mensagens históricas e regeneração substitutiva ainda precisam de suporte transacional e testes de autorização. Também faltam anexos, RAG e renderização Markdown mais completa (tabelas, listas aninhadas e links validados, se necessários).
 
 Documentação específica: [LSD-SITE/docs/ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md). A validação deve incluir o workflow do LSD-SITE e testes reais de navegador após atualização autorizada do portal. Nenhum deploy foi executado nesta etapa.
+
+## Etapa 4 — Base de conhecimento (primeira versão extrativa)
+
+Implementada no LSD-SITE: [busca documental](https://github.com/LabSisData/LSD-SITE/commit/eacc7b49e7e49011803bec8144c5e2a5244d5b7a) e [CI focada](https://github.com/LabSisData/LSD-SITE/commit/b84753c5a11f459f78433298c65e49079ceb5ac7).
+
+- No Perfil autenticado, usar: `Buscar nos documentos do projeto NOME: TERMO`.
+- Busca lexical em arquivos TXT, MD, CSV e JSON UTF-8, até 256 KiB cada, limitada aos primeiros 30 candidatos do projeto e quatro trechos ranqueados. Inclui título, ID e linha como referência.
+- Verifica a política de download antes da leitura de cada arquivo, incluindo referências compartilhadas com o feed; rejeita links simbólicos, arquivos binários e caminhos inválidos.
+- Não encaminha conteúdo ao Ollama, não persiste resultados no histórico autenticado e não permite busca pelo chat público.
+- Testes unitários de autorização antes da leitura, arquivos inválidos, ordenação, limite e roteamento do comando. Workflow independente também valida a interface da etapa 3.
+
+A etapa é recuperação extrativa, ainda não RAG generativo completo. Faltam PDF/OCR, DOCX, embeddings, índice com atualização e revogação, síntese com fontes e validação real de isolamento e carga. Nenhum deploy foi executado. A CI geral anterior do LSD-SITE registrou falhas de autenticação, cache/imagens/scripts da home, layout natalino e Lighthouse (mediana 86, piso 90); não foram corrigidas nesta etapa e precisam de investigação separada. O workflow focado não substitui a CI geral.
+
+Documentação de uso: [ASSISTENTE-LSD.md](https://github.com/LabSisData/LSD-SITE/blob/main/docs/ASSISTENTE-LSD.md).
