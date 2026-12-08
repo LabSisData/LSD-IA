@@ -1,6 +1,7 @@
 """Ponte privada loopback: o Ollama não é publicado nem aceita credenciais do portal."""
 
 import json
+import logging
 import os
 import secrets
 import time
@@ -8,8 +9,27 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import BoundedSemaphore
 from urllib.request import Request, ProxyHandler, HTTPRedirectHandler, build_opener
 
+LOG = logging.getLogger("lsdia.ponte")
+
+
+def inteiro_env(nome, padrao, minimo, maximo):
+    try:
+        valor = int(os.getenv(nome, str(padrao)))
+    except ValueError:
+        raise SystemExit(f"{nome} deve ser um inteiro entre {minimo} e {maximo}.") from None
+    if not minimo <= valor <= maximo:
+        raise SystemExit(f"{nome} deve estar entre {minimo} e {maximo}.")
+    return valor
+
+
 MODELO = os.getenv("LSD_ASSISTENTE_MODELO", "assistente-lsd")
-EM_USO = BoundedSemaphore(1)
+MAX_GERACOES = inteiro_env("LSDIA_MAX_GERACOES", 1, 1, 4)
+MAX_FILA = inteiro_env("LSDIA_MAX_FILA", 1, 0, 8)
+ESPERA_FILA = inteiro_env("LSDIA_ESPERA_FILA", 10, 0, 30)
+MAX_TOKENS = inteiro_env("LSDIA_MAX_TOKENS", 256, 64, 2048)
+CONTEXTO_TOKENS = inteiro_env("LSDIA_CONTEXTO_TOKENS", 4096, 2048, 16384)
+EM_USO = BoundedSemaphore(MAX_GERACOES)
+ADMITIDOS = BoundedSemaphore(MAX_GERACOES + MAX_FILA)
 
 
 class SemRedirecionamento(HTTPRedirectHandler):
@@ -58,7 +78,7 @@ def gerar_resposta(pergunta, historico=None, contexto_publico=""):
                 "model": MODELO,
                 "think": False,
                 "stream": True,
-                "options": {"num_predict": 256, "num_ctx": 4096},
+                "options": {"num_predict": MAX_TOKENS, "num_ctx": CONTEXTO_TOKENS},
                 "messages": mensagens,
             }
         ).encode(),
@@ -127,7 +147,7 @@ def servidor(token):
                 disponivel = any(m.get("name") in (MODELO, esperado) for m in modelos)
             except Exception:
                 disponivel = False
-            self.devolver(200, {"disponivel": disponivel})
+            self.devolver(200, {"disponivel": disponivel, "max_geracoes": MAX_GERACOES, "max_fila": MAX_FILA})
 
         def do_POST(self):
             if self.path != "/perguntar":
@@ -164,9 +184,21 @@ def servidor(token):
                     raise ValueError()
             except (OSError, ValueError, AttributeError):
                 return self.devolver(400, {"erro": "Pergunta inválida"})
-            if not EM_USO.acquire(False):
+            if not ADMITIDOS.acquire(False):
+                LOG.info("requisicao recusada motivo=fila_cheia")
+                return self.devolver(429, {"erro": "Assistente ocupado"})
+            inicio = time.monotonic()
+            try:
+                vaga = EM_USO.acquire(timeout=ESPERA_FILA)
+            except BaseException:
+                ADMITIDOS.release()
+                raise
+            if not vaga:
+                ADMITIDOS.release()
+                LOG.info("requisicao recusada motivo=espera_fila")
                 return self.devolver(429, {"erro": "Assistente ocupado"})
             iniciou = False
+            resultado = "ok"
             try:
                 if d.get("stream") is True:
                     self.send_response(200)
@@ -191,8 +223,9 @@ def servidor(token):
                     )
                     self.devolver(200, {"resposta": resposta})
             except (BrokenPipeError, ConnectionResetError):
-                pass
+                resultado = "cliente_desconectado"
             except Exception:
+                resultado = "falha"
                 if iniciou:
                     try:
                         self.wfile.write(
@@ -213,6 +246,9 @@ def servidor(token):
                     self.devolver(502, {"erro": "Assistente indisponível"})
             finally:
                 EM_USO.release()
+                ADMITIDOS.release()
+                LOG.info("geracao resultado=%s duracao_ms=%d", resultado,
+                         (time.monotonic() - inicio) * 1000)
 
     return ThreadingHTTPServer(
         ("127.0.0.1", int(os.getenv("LSD_ASSISTENTE_PORTA", "8088"))), Handler
@@ -220,10 +256,12 @@ def servidor(token):
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     token = os.getenv("LSD_ASSISTENTE_TOKEN", "")
     if len(token) < 32 or not token.isascii() or any(c.isspace() for c in token):
         raise SystemExit(
             "Configure LSD_ASSISTENTE_TOKEN com um segredo de pelo menos 32 caracteres."
         )
     with servidor(token) as http:
+        LOG.info("ponte iniciada geracoes=%d fila=%d", MAX_GERACOES, MAX_FILA)
         http.serve_forever()

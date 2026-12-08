@@ -1,0 +1,67 @@
+# Evolução do LSD-IA
+
+## Alterações desta etapa
+
+- Mantido o contrato HTTP da ponte (Bearer token, JSON e streaming NDJSON).
+- Fila de admissão limitada, com espera configurável e HTTP 429 quando não houver capacidade. A fila não é FIFO garantida.
+- Limites de geração, fila e contexto configuráveis com validação na inicialização. A concorrência padrão permanece em uma geração para evitar sobrecarga do hardware.
+- Logs operacionais de início, recusa e duração, sem prompts, respostas, histórico, token ou traceback.
+- Metadados de capacidade em /status, mantendo o campo disponivel existente.
+- Unidade systemd de usuário opcional para o Ubuntu, com reconexão e autenticação SSH não interativa. O fluxo manual continua disponível.
+- Testes unitários HTTP e de configuração usando gerador simulado; workflow de sintaxe e testes sem Ollama, credenciais ou servidor de produção.
+
+## Configuração da ponte (ambiente do Ubuntu)
+
+| Variável | Padrão | Intervalo |
+| --- | --- | --- |
+| LSDIA_MAX_GERACOES | 1 | 1–4 |
+| LSDIA_MAX_FILA | 1 | 0–8 |
+| LSDIA_ESPERA_FILA | 10 segundos | 0–30 |
+| LSDIA_MAX_TOKENS | 256 | 64–2048 |
+| LSDIA_CONTEXTO_TOKENS | 4096 | 2048–16384 |
+
+A fila é local à ponte; o LSD-SITE mantém seus próprios limites e o relay mantém seu limite de conexões. A espera da fila consome parte do timeout total percebido pelo portal. Aumentar concorrência ou contexto pode elevar muito o uso de RAM/VRAM; teste primeiro com uma geração. O modo verificar existente não comprova geração, cancelamento nem a capacidade real.
+
+## Serviço automático opcional no Ubuntu
+
+Pré-requisitos: Bash 5.1+, systemd de usuário, clone em ~/LSD-IA (ou ajuste os caminhos da unidade), Ollama com assistente-lsd disponível, SSH por chave autorizado pelo administrador, chave de host já conferida e registrada em known_hosts. O serviço não cria chaves nem desativa verificação de host. Encerre o túnel manual antes de ativá-lo.
+
+1. Crie ~/.config/assistente-lsd/ubuntu.env com permissão 600 (substitua o host por aquele autorizado):
+   ```ini
+   LSDIA_HOST=HOST_AUTORIZADO
+   LSDIA_SSH_PORTA=22
+   LSDIA_SSH_USUARIO=suporte
+   ```
+   As variáveis da tabela podem ser adicionadas ao mesmo arquivo. Não coloque o token nele; o script mantém o segredo privado existente.
+2. Execute:
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   install -m 644 ~/LSD-IA/ubuntu/lsdia-ponte.service ~/.config/systemd/user/lsdia-ponte.service
+   systemctl --user daemon-reload
+   systemctl --user enable --now lsdia-ponte.service
+   systemctl --user status lsdia-ponte.service
+   journalctl --user -u lsdia-ponte.service -n 50
+   ```
+3. Quando o túnel estiver ativo, execute no servidor o modo servidor conforme o README. Se desejar iniciar o serviço sem sessão de usuário, solicite ao administrador a habilitação de linger.
+4. Atualizações devem ser explícitas: pare o serviço, atualize o clone com git pull --ff-only e inicie novamente. O serviço não executa git pull a cada reconexão.
+
+Para voltar ao modo manual: systemctl --user disable --now lsdia-ponte.service e siga o README. A unidade não é instalada automaticamente. Não execute os dois modos juntos.
+
+## Validação antes de produção
+
+- No clone: bash -n scripts/atualizar.sh, python3 -m compileall -q assistente servidor tests e python3 -m unittest discover -s tests -v.
+- Confira a execução do GitHub Actions no PR.
+- Em ambiente autorizado, valide o túnel e as respostas reais; simule queda de conexão e reinício do serviço; teste fila, cancelamento e duas sessões distintas; confirme que o chat público não revela dados privados.
+- O ambiente de produção não foi acessado nesta etapa. Os testes simulados não substituem os testes integrados.
+
+## Pendências e próximas etapas
+
+- Medir latência, vazão, memória, concorrência e comportamento sob carga real; ajustar limites do portal e relay em conjunto.
+- Garantir cancelamento ponta a ponta, deadlines coerentes, métricas e observabilidade no portal/relay; a disponibilidade do modelo deve ser separada da disponibilidade das consultas.
+- Reduzir privilégios do relay sem conceder acesso amplo ao socket Docker; rever arquitetura da allowlist e substituição de endereços fixos. Não foi alterado nesta etapa.
+- Versionar a integração de configuração diretamente no LSD-SITE e remover a necessidade de editar o atualizador local; estudar rollback integrado.
+- Adicionar testes de integração para autorização, isolamento de históricos, túnel, deploy, consultas e cancelamento.
+- Melhorar a interface (Markdown, blocos de código, edição/regeneração, anexos).
+- Implementar RAG com autorização por documento, fontes e política de retenção.
+- Implementar ferramentas com permissões mínimas, confirmação para ações de escrita e auditoria; depois, orquestração multiagentes.
+- Avaliar voz, imagens, desktop e ESP32. Nenhum desses recursos foi implementado nesta etapa.

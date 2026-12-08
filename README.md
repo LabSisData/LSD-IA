@@ -47,3 +47,7 @@ Esta etapa consulta cadastros e metadados do portal, não o conteúdo dos anexos
 ## Código e operação
 
 No LSD-SITE, consulte `docs/ASSISTENTE-LSD.md` e `docs/INFRA-ASSISTENTE.md` para os contratos HTTP, armazenamento do histórico, exemplos opcionais de Docker/proxy e validação. `assistente/ponte.py` e `tools/assistente_lsd_bridge.py` do portal devem permanecer equivalentes. O Ollama escuta apenas em loopback, e seu token nunca vai ao navegador. O fluxo privado continua usando SSH e a allowlist do contêiner do portal.
+
+## Evolução e operação opcional
+
+Consulte [EVOLUCAO.md](EVOLUCAO.md) para limites configuráveis, fila, testes, serviço de reconexão opcional no Ubuntu e pendências. O modo manual continua disponível.

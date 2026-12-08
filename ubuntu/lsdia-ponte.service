@@ -1,0 +1,20 @@
+[Unit]
+Description=LSD IA - ponte e tunel SSH (Ubuntu)
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/LSD-IA
+EnvironmentFile=%h/.config/assistente-lsd/ubuntu.env
+Environment=LSDIA_JA_ATUALIZOU=1
+Environment=LSDIA_SSH_BATCH=1
+ExecStart=/usr/bin/bash %h/LSD-IA/scripts/atualizar.sh ubuntu
+Restart=always
+RestartSec=15
+KillMode=control-group
+TimeoutStopSec=15
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

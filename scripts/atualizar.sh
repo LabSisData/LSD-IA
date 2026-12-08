@@ -30,8 +30,15 @@ if [[ "$papel" == ubuntu ]]; then
   export LSD_ASSISTENTE_TOKEN LSD_ASSISTENTE_PORTA=8089
   host="${LSDIA_HOST:-}"
   porta="${LSDIA_SSH_PORTA:-}"
-  [[ -n "$host" ]] || read -rp 'Host SSH do servidor LSD: ' host
-  [[ -n "$porta" ]] || read -rp 'Porta SSH [22]: ' porta
+  ssh_opts=()
+  if [[ "${LSDIA_SSH_BATCH:-0}" == 1 ]]; then
+    [[ -n "$host" ]] || { echo 'Configure LSDIA_HOST para o modo automático.'; exit 2; }
+    porta="${porta:-22}"
+    ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes)
+  else
+    [[ -n "$host" ]] || read -rp 'Host SSH do servidor LSD: ' host
+    [[ -n "$porta" ]] || read -rp 'Porta SSH [22]: ' porta
+  fi
   [[ "$host" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || { echo 'Digite só o host ou IP, sem o usuário.'; exit 2; }
   [[ "${porta:-22}" =~ ^[0-9]+$ ]] || { echo 'A porta SSH precisa ser um número.'; exit 2; }
 
@@ -40,8 +47,9 @@ if [[ "$papel" == ubuntu ]]; then
   trap 'kill "$pid" 2>/dev/null || true' EXIT
   sleep 1
   kill -0 "$pid"
-  printf '%s\n' "$LSD_ASSISTENTE_TOKEN" |
-    ssh -T -p "${porta:-22}" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  abrir_tunel() {
+    printf '%s\n' "$LSD_ASSISTENTE_TOKEN" |
+    ssh "${ssh_opts[@]}" -T -p "${porta:-22}" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
       -R 127.0.0.1:18088:127.0.0.1:8089 "${LSDIA_SSH_USUARIO:-suporte}@$host" '
         set -eu
         umask 077
@@ -57,6 +65,16 @@ if [[ "$papel" == ubuntu ]]; then
         echo "Túnel ativo. Deixe esta janela aberta e execute o modo servidor no LSD."
         exec sleep infinity
       '
+  }
+  if [[ "${LSDIA_SSH_BATCH:-0}" == 1 ]]; then
+    abrir_tunel &
+    ssh_pid=$!
+    trap 'kill "$pid" "$ssh_pid" 2>/dev/null || true' EXIT
+    # Sob systemd, a saída de qualquer processo reinicia toda a unidade.
+    wait -n "$pid" "$ssh_pid"
+  else
+    abrir_tunel
+  fi
   exit
 fi
 
